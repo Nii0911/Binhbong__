@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Catalogue Hoa</title>
+  <!-- Tailwind via CDN for quick styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <meta name="description" content="Catalogue hoa & bảng giá cập nhật hàng tuần" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --radius: 16px; }
+    body { font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Helvetica Neue", sans-serif; }
+    .card { border-radius: var(--radius); }
+    .shadow-soft { box-shadow: 0 10px 25px rgba(0,0,0,.06); }
+    @media print { 
+      .no-print { display: none !important; }
+      .print\:grid { display: grid !important; }
+      .print\:text-sm { font-size: .875rem; }
+      .print\:shadow-none { box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+  <!--
+    HƯỚNG DẪN CẬP NHẬT HÀNG TUẦN (xem nhanh):
+    1) Kéo xuống gần cuối file, tìm <script id="flower-data" type="application/json">.
+    2) Cập nhật danh sách sản phẩm (name, category, price, unit, available, image, notes).
+    3) Thay đổi tuần hiển thị bằng cách sửa data-week-start / data-week-end trên <time id="week-range"> ở phần tiêu đề.
+    4) Lưu lại và upload file này lên hosting (VD: Netlify, Vercel, GitHub Pages) – vì là 1 file duy nhất nên cực dễ.
+    *Tuỳ chọn nâng cao*: thay vì sửa trực tiếp, bạn có thể tạo file data.json và đổi JS để fetch("data.json").
+  -->
+
+  <header class="sticky top-0 z-40 backdrop-blur bg-white/70 border-b border-slate-200">
+    <div class="mx-auto max-w-7xl px-4 py-4">
+      <div class="flex items-center gap-4">
+        <div class="shrink-0 w-10 h-10 grid place-items-center rounded-2xl bg-rose-100 text-rose-600 text-xl">🌸</div>
+        <div class="flex-1">
+          <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight">Catalogue Hoa</h1>
+          <p class="text-sm text-slate-600">Bảng giá cập nhật <strong>hàng tuần</strong>. Tuần: <time id="week-range" class="font-medium" data-week-start="2025-08-18" data-week-end="2025-08-24">18–24/08/2025</time></p>
+        </div>
+        <div class="hidden sm:flex gap-2 no-print">
+          <button id="printBtn" class="px-4 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition">In / Lưu PDF</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-6">
+    <!-- Controls -->
+    <section class="no-print grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-6">
+      <label class="block">
+        <span class="text-sm text-slate-600">Tìm kiếm</span>
+        <input id="searchInput" type="search" placeholder="Tên hoa, màu, ghi chú…" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 focus:outline-none focus:ring-4 focus:ring-rose-100" />
+      </label>
+      <label class="block">
+        <span class="text-sm text-slate-600">Danh mục</span>
+        <select id="categorySelect" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 focus:outline-none focus:ring-4 focus:ring-rose-100">
+          <option value="">Tất cả</option>
+        </select>
+      </label>
+      <label class="block">
+        <span class="text-sm text-slate-600">Sắp xếp</span>
+        <select id="sortSelect" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 focus:outline-none focus:ring-4 focus:ring-rose-100">
+          <option value="name-asc">Tên (A→Z)</option>
+          <option value="name-desc">Tên (Z→A)</option>
+          <option value="price-asc">Giá tăng dần</option>
+          <option value="price-desc">Giá giảm dần</option>
+        </select>
+      </label>
+      <label class="flex items-center gap-2 mt-7 sm:mt-8">
+        <input id="availableOnly" type="checkbox" class="h-4 w-4 rounded border-slate-300" />
+        <span>Chỉ hiển thị hàng còn</span>
+      </label>
+    </section>
+
+    <!-- Grid -->
+    <section id="grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 print:grid print:text-sm">
+      <!-- Cards render here -->
+    </section>
+
+    <p id="emptyState" class="hidden text-center text-slate-500 py-20">Không tìm thấy sản phẩm phù hợp.</p>
+  </main>
+
+  <footer class="mx-auto max-w-7xl px-4 py-8 text-sm text-slate-500">
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div>
+        <span id="count"></span>
+        <span class="mx-2">•</span>
+        <span>Cập nhật: <time id="lastUpdated">—</time></span>
+      </div>
+      <div class="no-print">
+        <span>Gợi ý triển khai: <a class="underline" href="https://pages.github.com/" target="_blank" rel="noreferrer">GitHub Pages</a> / <a class="underline" href="https://www.netlify.com/" target="_blank" rel="noreferrer">Netlify</a> / <a class="underline" href="https://vercel.com/" target="_blank" rel="noreferrer">Vercel</a></span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======= DỮ LIỆU (CẬP NHẬT HÀNG TUẦN) ======= -->
+  <script id="flower-data" type="application/json">
+  {
+    "currency": "VND",
+    "updated_at": "2025-08-19T09:00:00+07:00",
+    "items": [
+      {"name":"Hồng Đà Lạt","category":"Hoa bó","price": 120000,"unit":"bó","available": true, "image": "", "notes": "Màu hồng phấn"},
+      {"name":"Cúc Họa Mi","category":"Hoa bó","price": 90000, "unit":"bó","available": true, "image": "", "notes": "Theo mùa"},
+      {"name":"Tulip Hà Lan","category":"Hoa cành","price": 45000, "unit":"cành","available": false, "image": "", "notes": "Đỏ, vàng"},
+      {"name":"Lan Hồ Điệp Mini","category":"Chậu","price": 380000, "unit":"chậu","available": true, "image": "", "notes": "2–3 tai"},
+      {"name":"Baby’s Breath (Bi)","category":"Hoa phụ","price": 70000, "unit":"bó","available": true, "image": "", "notes": "Trắng"},
+      {"name":"Hướng Dương","category":"Hoa cành","price": 35000, "unit":"cành","available": true, "image": "", "notes": "Bông to"}
+    ]
+  }
+  </script>
+
+  <template id="card-template">
+    <article class="card bg-white shadow-soft border border-slate-100 overflow-hidden print:shadow-none">
+      <div class="aspect-[4/3] bg-slate-100 grid place-items-center text-5xl">🌼</div>
+      <div class="p-4">
+        <div class="flex items-start justify-between gap-3">
+          <h3 class="text-lg font-semibold leading-tight name"></h3>
+          <span class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium bg-emerald-50 text-emerald-700 availability">Còn</span>
+        </div>
+        <p class="mt-1 text-sm text-slate-500 category"></p>
+        <p class="mt-2 text-xl font-semibold price"></p>
+        <p class="mt-1 text-sm text-slate-600 notes"></p>
+      </div>
+    </article>
+  </template>
+
+  <script>
+    // ---- Utilities ----
+    const VND = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 });
+
+    function formatMoney(value, currency) {
+      try {
+        return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: currency || 'VND', maximumFractionDigits: currency === 'VND' ? 0 : 2 }).format(value);
+      } catch (e) { return VND.format(value); }
+    }
+
+    function normalizeText(s) {
+      return (s||'').toString().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+    }
+
+    // ---- Data Load ----
+    const raw = document.getElementById('flower-data').textContent;
+    const data = JSON.parse(raw);
+
+    // ---- Week range display ----
+    const weekEl = document.getElementById('week-range');
+    const ws = weekEl.getAttribute('data-week-start');
+    const we = weekEl.getAttribute('data-week-end');
+    if (ws && we) {
+      const sd = new Date(ws);
+      const ed = new Date(we);
+      const pad = (n)=> String(n).padStart(2,'0');
+      weekEl.textContent = `${pad(sd.getDate())}/${pad(sd.getMonth()+1)}/${sd.getFullYear()} – ${pad(ed.getDate())}/${pad(ed.getMonth()+1)}/${ed.getFullYear()}`;
+    }
+
+    // ---- Controls ----
+    const searchInput = document.getElementById('searchInput');
+    const categorySelect = document.getElementById('categorySelect');
+    const sortSelect = document.getElementById('sortSelect');
+    const availableOnly = document.getElementById('availableOnly');
+    const grid = document.getElementById('grid');
+    const empty = document.getElementById('emptyState');
+    const count = document.getElementById('count');
+    const lastUpdated = document.getElementById('lastUpdated');
+
+    // Fill categories
+    const cats = Array.from(new Set(data.items.map(i => i.category).filter(Boolean))).sort();
+    cats.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c; opt.textContent = c; categorySelect.appendChild(opt);
+    });
+
+    // Last updated
+    try { lastUpdated.textContent = new Date(data.updated_at).toLocaleString('vi-VN'); } catch {}
+
+    // Render
+    function render() {
+      grid.innerHTML = '';
+      const q = normalizeText(searchInput.value);
+      const cat = categorySelect.value;
+      const avail = availableOnly.checked;
+      let items = data.items.slice();
+
+      // Filter
+      items = items.filter(i => {
+        if (cat && i.category !== cat) return false;
+        if (avail && !i.available) return false;
+        if (q) {
+          const hay = normalizeText(`${i.name} ${i.notes||''} ${i.category||''}`);
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      // Sort
+      const [key, dir] = (sortSelect.value||'name-asc').split('-');
+      items.sort((a,b)=>{
+        if (key === 'price') return dir==='asc' ? (a.price - b.price) : (b.price - a.price);
+        const an = normalizeText(a.name); const bn = normalizeText(b.name);
+        return dir==='asc' ? an.localeCompare(bn) : bn.localeCompare(an);
+      });
+
+      // Render cards
+      const tpl = document.getElementById('card-template');
+      items.forEach(item => {
+        const node = tpl.content.cloneNode(true);
+        const nameEl = node.querySelector('.name');
+        const catEl = node.querySelector('.category');
+        const priceEl = node.querySelector('.price');
+        const notesEl = node.querySelector('.notes');
+        const availEl = node.querySelector('.availability');
+        const imgBox = node.querySelector('.aspect-[4/3]');
+
+        nameEl.textContent = item.name;
+        catEl.textContent = `${item.category || 'Khác'} • ${item.unit || ''}`.trim();
+        priceEl.textContent = formatMoney(item.price, data.currency);
+        notesEl.textContent = item.notes || '';
+
+        if (!item.available) {
+          availEl.textContent = 'Hết hàng';
+          availEl.className = 'inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium bg-slate-100 text-slate-500 availability';
+        }
+
+        if (item.image) {
+          imgBox.textContent = '';
+          const img = document.createElement('img');
+          img.src = item.image; img.alt = item.name; img.loading='lazy';
+          img.className = 'w-full h-full object-cover';
+          imgBox.appendChild(img);
+        } else {
+          // leave emoji placeholder
+        }
+
+        grid.appendChild(node);
+      });
+
+      empty.classList.toggle('hidden', items.length !== 0);
+      count.textContent = `${items.length} / ${data.items.length} sản phẩm`;
+    }
+
+    // Events
+    [searchInput, categorySelect, sortSelect, availableOnly].forEach(el => el.addEventListener('input', render));
+    document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+    // Initial
+    render();
+  </script>
+</body>
+</html>
